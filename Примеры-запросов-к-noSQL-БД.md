@@ -16,7 +16,7 @@ INSERT {
   first_name: "Иван",
   last_name: "Иванов",
   email: "jane@example.com",
-  sex: 0,
+  sex: "male",
   login: "ivan",
   about_me: "Обо мне"
 } INTO User
@@ -138,7 +138,7 @@ UPDATE @id WITH @changes IN User
     "first_name": "Иван",
     "last_name": "Иванов",
     "email": "jane@example.com",
-    "sex": 0,
+    "sex": "male",
     "login": "ivan",
     "about_me": "Обо мне"
   }
