@@ -51,7 +51,30 @@ INSERT {
 }
 ```
 
-- Запросов: **4** (Больше если потребуется больше запросов по городам)
+##### Добавление аватара пользователя
+
+```
+LET img = (
+  INSERT {
+    description: "avatar",
+    photo: @file
+  }
+  RETURN NEW
+)
+
+INSERT {
+  _from: CONCAT("User/", @user_id),
+  _to: img._id
+} INTO user_avatar
+```
+```json
+{
+  "user_id": 42,
+  "file": "file_link"
+}
+```
+
+- Запросов: **5** (Больше если потребуется больше запросов по городам)
 - Задействованные коллекции: `User`, `City`
 
 ---
