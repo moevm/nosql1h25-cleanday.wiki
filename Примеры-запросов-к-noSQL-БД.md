@@ -433,6 +433,21 @@ FOR loc IN OUTBOUND cdId at_location
 }
 ```
 
+##### Получение фото субботника по его id
+
+```
+LET cdId = CONCAT("CleanDay/", @id)
+
+FOR file IN 1..1 OUTBOUND cdId cleanday_image
+  RETURN file
+```
+```json
+{
+  "id": 42
+}
+```
+
+
 - Запросов: **3**
 - Задействованные коллекции: `CleanDay`, `City`, `Location`
 
@@ -724,8 +739,36 @@ RETURN {
 }
 ```
 
-- Запросов: **6**
-- Задействованные коллекции: `CleanDay`, `Participation`, `User`, `City`, `Location`
+##### Добавление фото субботника
+
+```
+LET cdId = CONCAT("CleanDay/", @id)
+
+LET img = FIRST(
+  INSERT {
+    description: @description,
+    photo: @file
+  } INTO File
+  RETURN NEW
+)
+
+INSERT {
+  _from: cdId,
+  _to: img._id
+} INTO cleanday_image
+
+RETURN img
+```
+```json
+{
+  "id": 42,
+  "file": "file_buffer",
+  "description": "file_buffer"
+}
+```
+
+- Запросов: **7**
+- Задействованные коллекции: `CleanDay`, `Participation`, `User`, `City`, `Location`, `Photo`
 
 ---
 
@@ -753,8 +796,9 @@ UPDATE @id WITH @changes IN CleanDay
 
 См. выше:
 - [Изменение параметров субботника](#Изменение-параметров-субботника)
+- [Добавление фото субботника](#Добавление-фото-субботника)
 
-- Запросов: **1**
+- Запросов: **2**
 - Задействованные коллекции: `CleanDay`
 
 ---
