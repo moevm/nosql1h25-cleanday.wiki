@@ -18,6 +18,7 @@ INSERT {
   email: "jane@example.com",
   sex: "male",
   login: "ivan",
+  password: "hash",
   about_me: "Обо мне"
 } INTO User
 RETURN NEW
@@ -140,6 +141,7 @@ UPDATE @id WITH @changes IN User
     "email": "jane@example.com",
     "sex": "male",
     "login": "ivan",
+    "password": "hash",
     "about_me": "Обо мне"
   }
 }
