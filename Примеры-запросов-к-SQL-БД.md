@@ -1,275 +1,209 @@
-
----
 ### Регистрация нового пользователя
+
 ##### Получение пользователя по логину
 
 ```
-FOR u in User
-  FILTER u.login == @login
-  RETURN u
+SELECT *
+FROM User
+WHERE login = @login;
 ```
 
 ##### Создание пользователя
 
 ```
-INSERT {
-  first_name: "Иван",
-  last_name: "Иванов",
-  email: "jane@example.com",
-  sex: "male",
-  login: "ivan",
-  password: "hash",
-  about_me: "Обо мне"
-} INTO User
-RETURN NEW
+INSERT INTO User (first_name, last_name, email, sex, login, password, about_me, city_id)
+VALUES ('Иван', 'Иванов', 'jane@example.com', 'male', 'ivan', 'hash', 'Обо мне', @city_id);
 ```
 
 ##### Получение городов по имени
 
 ```
-FOR c IN City
-  FILTER LIKE(c.name, CONCAT("%", @name, "%"), true)
-  RETURN c
-```
-```json
-{
-  "name": "Город"
-}
+SELECT *
+FROM City
+WHERE LOWER(name) LIKE LOWER(CONCAT('%', @name, '%'));
 ```
 
 ##### Добавление города к пользователю
 
 ```
-INSERT {
-  _from: CONCAT("User/", @user_id),
-  _to: CONCAT("City/", @city_id)
-} INTO lives_in
-```
-```json
-{
-  "user_id": 42,
-  "city_id": 43
-}
+UPDATE User
+SET city_id = @city_id
+WHERE user_id = @user_id;
 ```
 
 ##### Добавление аватара пользователя
 
 ```
-LET img = (
-  INSERT {
-    description: "avatar",
-    photo: @file
-  }
-  RETURN NEW
-)
+-- Шаг 1: Вставка изображения
+INSERT INTO Image (description, photo)
+VALUES ('avatar', @file);
 
-INSERT {
-  _from: CONCAT("User/", @user_id),
-  _to: img._id
-} INTO user_avatar
-```
-```json
-{
-  "user_id": 42,
-  "file": "file_bytes"
-}
+-- Шаг 2: Связь пользователя с изображением
+INSERT INTO User_Image (user_id, image_id)
+VALUES (@user_id, @new_image_id);
 ```
 
-- Запросов: **5** (Больше если потребуется больше запросов по городам)
-- Задействованные коллекции: `User`, `City`, `Photo`
+- Запросов: **6**
+- Задействованные коллекции: `User`, `City`, `Image`, `User_Image`
+- Примечание: между запросами необходимо сохранение новых id или использование вложенных запросов
 
 ---
+
 ### Авторизация пользователя
 
 См выше:
+
 - [Получение пользователя по логину](#Получение-пользователя-по-логину)
 
 - Запросов: **1**
 - Задействованные коллекции: `User`
 
 ---
+
 ### Просмотр информации о своём профиле
 
 ##### Получение пользователя по id
 
 ```
-FOR u in User
-  FILTER u.key == @id
-  RETURN u
-```
-```json
-{
-  "id": 42
-}
+SELECT *
+FROM User
+WHERE user_id = @id;
 ```
 
 ##### Получение города пользователя по его id
 
 ```
-LET userId = CONCAT("User/", @id)
-
-FOR city IN OUTBOUND userId lives_in
-  LIMIT 1
-  RETURN city
-```
-```json
-{
-  "id": 42
-}
+SELECT c.*
+FROM City c
+JOIN User u ON c.city_id = u.city_id
+WHERE u.user_id = @id;
 ```
 
-- Запросов: **2**
+- Запросов: **2 + 1 вложенный**
 - Задействованные коллекции: `User`, `City`
 
 ---
+
 ### Обновление данных пользователя
 
 См выше:
+
 - [Получение городов по имени](#Получение-городов-по-имени)
 - [Добавление города к пользователю](#Добавление-города-к-пользователю)
+
 ##### Изменение данных пользователя по его id
 
 ```
-UPDATE @id WITH @changes IN User
-```
-```json
-{
-  "id": 42,
-  "changes": {
-    "first_name": "Иван",
-    "last_name": "Иванов",
-    "email": "jane@example.com",
-    "sex": "male",
-    "login": "ivan",
-    "password": "hash",
-    "about_me": "Обо мне"
-  }
-}
+UPDATE User
+SET first_name = @first_name
+    last_name = @last_name
+    middle_name = @middle_name
+    sex = @sex
+    password = @password
+    about_me = @about_me
+    score = @score
+    level = @level
+    city_id = @city_id
+WHERE user_id = @id;
+-- Примечание: поля для обновления зависят от передаваемых параметров
 ```
 
 ##### Удаление связи города с пользователем по id
 
 ```
-LET userId = CONCAT("User/", @user_id)
-
-FOR edge IN lives_in
-  FILTER edge._from == userId
-  REMOVE edge IN lives_in
-```
-```json
-{
-  "user_id": 42
-}
+UPDATE User
+SET city_id = NULL
+WHERE user_id = @user_id;
 ```
 
 ##### Обновление аватара пользователя
 
 ```
-LET userId = CONCAT("User/", @user_id)
-
-FOR file IN 1..1 OUTBOUND userId user_avatar
-  UPDATE file WITH {
-    photo: @file
-  } IN File
-  RETURN NEW
-```
-```json
-{
-  "user_id": 42,
-  "file": "file_bytes"
-}
+UPDATE Image
+SET photo = @file
+WHERE image_id = (SELECT image_id FROM User_Image WHERE user_id = @user_id LIMIT 1);
 ```
 
-- Запросов: **1-3** (1 для стандартных аттрибутов, 2 для города, 1 для аватара)
-- Задействованные коллекции: `User`, `City`
+- Запросов: **3 + 1 вложенный**
+- Задействованные коллекции: `User`, `City`, `Image`, `User_Image`
+
 ---
+
 ### Просмотр всех пользователей
 
 См. выше:
+
 - [Получение города пользователя по его id](#Получение-города-пользователя-по-его-id)
 
 ##### Получение пользователей с пагинацией
 
 ```
-FOR u in User
-  LIMIT @offset, @count
-  RETURN u
-```
-```json
-{
-  "offset": 0,
-  "count": 10
-}
+SELECT *
+FROM User
+ORDER BY user_id
+LIMIT @count OFFSET @offset;
 ```
 
-**Прим.** Здесь и далее запрос на получение города объединяется с запросом на получение пользователей.
-
-- Запросов: **1**
+- Запросов: **2**
 - Задействованные коллекции: `User`, `City`
+- Замечание: важно отсортировать результат запроса для корректной пагинации
 
 ---
+
 ### Поиск пользователей по совпадению
 
 ##### Получение пользователей с фильтрацией по атрибутам
 
 ```
-LET filterObject = @filter_params
-
-FOR u IN User
-  FILTER 
-    (LENGTH(FOR key IN ATTRIBUTES(filterObject) FILTER LIKE(u[key], CONCAT("%", filterObject[key], "%"), true) RETURN 1) == LENGTH(ATTRIBUTES(filterObject)))
-  LIMIT @offset, @limit
-  RETURN u
-```
-```json
-{
-  "filter_params": {
-    "key": "value"
-  },
-  "offset": 0,
-  "limit": 10
-}
+SELECT *
+FROM User
+WHERE LOWER(first_name) LIKE LOWER(CONCAT('%', @first_name_filter, '%'))
+  AND LOWER(email) LIKE LOWER(CONCAT('%', @email_filter, '%')) -- Условия добавляются через AND для других полей из @filter_params
+ORDER BY user_id
+LIMIT @limit OFFSET @offset;
 ```
 
-- Запросов: **1**
+- Запросов: **2**
 - Задействованные коллекции: `User`, `City`
+- Замечания:
+    - важно отсортировать результат запроса для корректной пагинации
+    - запрос должен строиться динамически в зависимости от искомых параметров
 
 ---
+
 ### Сложный поиск пользователей по атрибутам
 
 См. выше:
+
 - [Получение пользователей с фильтрацией по атрибутам](#Получение-пользователей-с-фильтрацией-по-атрибутам)
 
-- Запросов: **1**
+- Запросов: **2**
 - Задействованные коллекции: `User`, `City`
 
 ---
+
 ### Фильтрация пользователей по атрибуту
 
 ##### Получение пользователей с сортировкой
 
 ```
-FOR u in User
-  SORT u.first_name ASC
-  LIMIT @offset, @count
-  RETURN u
-```
-```json
-{
-  "offset": 0,
-  "count": 10
-}
+SELECT *
+FROM User
+ORDER BY first_name ASC
+LIMIT @count OFFSET @offset;
 ```
 
 **Прим.**  Другие условия сортировки строятся похожим образом.
 
-- Запросов: **1**
+- Запросов: **2**
 - Задействованные коллекции: `User`, `City`
 
 ---
+
 ### Просмотр информации о пользователе
 
 См выше:
+
 - [Получение пользователя по id](#Получение-пользователя-по-id)
 - [Получение города пользователя по его id](#Получение-города-пользователя-по-его-id)
 
@@ -277,114 +211,97 @@ FOR u in User
 - Задействованные коллекции: `User`, `City`
 
 ---
+
 ### Просмотр списка субботников, в которых участвовал пользователь
 
 ##### Получение субботников пользователя
 
 ```
-LET userId = CONCAT("User/", @id)
-
-FOR p IN OUTBOUND userId has_participation
-  FOR cl_day IN OUTBOUND p participation_in
-    RETURN cl_day
+SELECT cd.*
+FROM CleanDay cd
+JOIN Participation p ON cd.cleanday_id = p.cleanday_id
+WHERE p.user_id = @id;
 ```
 
 - Запросов: **1**
 - Задействованные коллекции: `User`, `Participation`, `CleanDay`
 
 ---
+
 ### Просмотр списка субботников, которые организовал пользователь
 
 ##### Получение организованных пользователем субботников
 
 ```
-LET userId = CONCAT("User/", @id)
-
-FOR p IN OUTBOUND userId has_participation
-  FILTER p.type == "organiser"
-  FOR cl_day IN OUTBOUND p participation_in
-    RETURN cl_day
+SELECT cd.*
+FROM CleanDay cd
+JOIN Participation p ON cd.cleanday_id = p.cleanday_id
+WHERE p.user_id = @id AND p.type = 'organiser';
 ```
 
 - Запросов: **1**
 - Задействованные коллекции: `User`, `Participation`, `CleanDay`
 
 ---
+
 ### Просмотр всех субботников
 
 ##### Получение субботников с пагинацией
 
 ```
-FOR cd in CleanDay
-  LIMIT @offset, @count
-  RETURN cd
-```
-```json
-{
-  "offset": 0,
-  "count": 10
-}
+SELECT *
+FROM CleanDay
+ORDER BY cleanday_id
+LIMIT @count OFFSET @offset;
 ```
 
 ##### Получение города, в котором проходит субботник, по его id
 
 ```
-LET cdId = CONCAT("CleanDay/", @id)
-
-FOR city IN OUTBOUND cdId takes_place_in
-  LIMIT 1
-  RETURN city
+SELECT c.*
+FROM City c
+JOIN CleanDay cd ON c.city_id = cd.city_id
+WHERE cd.cleanday_id = @id;
 ```
-```json
-{
-  "id": 42
-}
-```
-
-**Прим.** Здесь и далее запрос на получение города объединяется с запросом на получение субботника.
 
 - Запросов: **1**
 - Задействованные коллекции: `CleanDay`, `City`
+- Замечание: важно отсортировать результат запроса для корректной пагинации
 
 ---
+
 ### Поиск субботников по совпадению
 
 ##### Получение субботников с фильтрацией по атрибутам
 
 ```
-LET filterObject = @filter_params
-
-FOR cd IN CleanDay
-  FILTER 
-    (LENGTH(FOR key IN ATTRIBUTES(filterObject) FILTER LIKE(cd[key], CONCAT("%", filterObject[key], "%"), true) RETURN 1) == LENGTH(ATTRIBUTES(filterObject)))
-  LIMIT @offset, @limit
-  RETURN u
-```
-```json
-{
-  "filter_params": {
-    "key": "value"
-  },
-  "offset": 0,
-  "limit": 10
-}
+SELECT *
+FROM CleanDay
+WHERE LOWER(name) LIKE LOWER(CONCAT('%', @name_filter, '%'))
+  AND status = @status_filter -- Условия добавляются через AND для других полей из @filter_params
+ORDER BY cleanday_id
+LIMIT @limit OFFSET @offset;
 ```
 
 - Запросов: **1**
 - Задействованные коллекции: `CleanDay`, `City`
+- Замечания:
+    - важно отсортировать результат запроса для корректной пагинации
+    - запрос должен строиться динамически в зависимости от искомых параметров
 
 ---
+
 ### Сложный поиск субботников по атрибутам
 
 См. выше:
-- [Получение субботников с фильтрацией по атрибутам](#Получение-субботников-с-фильтрацией-по-атрибутам)
 
-**Прим.** В данном случае условия фильтрации будут динамичными.
+- [Получение субботников с фильтрацией по атрибутам](#Получение-субботников-с-фильтрацией-по-атрибутам)
 
 - Запросов: **1**
 - Задействованные коллекции: `CleanDay`, `City`
 
 ---
+
 ### Фильтрация субботников с помощью чекбокса "Предстоящие субботники"
 
 Аналогично предыдущему, отличие в условии фильтрации.
@@ -393,384 +310,223 @@ FOR cd IN CleanDay
 - Задействованные коллекции: `CleanDay`, `City`
 
 ---
+
 ### Фильтрация субботников с помощью чекбокса "С моим участием"
 
 См. выше:
+
 - [Получение субботников пользователя](#Получение-субботников-пользователя)
 
 - Запросов: **1**
 - Задействованные коллекции: `CleanDay`, `User`
 
 ---
+
 ### Просмотр информации о субботнике
 
 См выше:
+
 - [Получение города, в котором проходит субботник по его id](#Получение-города,-в-котором-проходит-субботник,-по-его-id)
 
 ##### Получение субботника по id
 
 ```
-FOR cd in CleanDay
-  FILTER cd.key == @id
-  RETURN cd
-```
-```json
-{
-  "id": 42
-}
+SELECT *
+FROM CleanDay
+WHERE cleanday_id = @id;
 ```
 
 ##### Получение локации субботника по его id
 
 ```
-LET cdId = CONCAT("CleanDay/", @id)
-
-FOR loc IN OUTBOUND cdId at_location
-  LIMIT 1
-  RETURN loc
-```
-```json
-{
-  "id": 42
-}
+SELECT l.*
+FROM Location l
+JOIN CleanDay cd ON l.location_id = cd.location_id
+WHERE cd.cleanday_id = @id;
 ```
 
 ##### Получение фото субботника по его id
 
 ```
-LET cdId = CONCAT("CleanDay/", @id)
-
-FOR file IN 1..1 OUTBOUND cdId cleanday_image
-  RETURN file
+SELECT i.*
+FROM Image i
+JOIN CleanDay_Image cdi ON i.image_id = cdi.image_id
+WHERE cdi.cleanday_id = @id;
 ```
-```json
-{
-  "id": 42
-}
-```
-
 
 - Запросов: **3**
-- Задействованные коллекции: `CleanDay`, `City`, `Location`
+- Задействованные коллекции: `CleanDay`, `City`, `Location`, `CleanDay_Image`
 
 ---
+
 ### Просмотр списка всех участников субботника
+
 ##### Получение всех участников субботника
 
 ```
-LET cdId = CONCAT("CleanDay/", @id)
-
-FOR par IN INBOUND cdId participation_in
-  FOR user IN INBOUND par has_participation
-    LIMIT 1
-    RETURN user
-```
-```json
-{
-  "id": 42
-}
+SELECT u.*
+FROM User u
+JOIN Participation p ON u.user_id = p.user_id
+WHERE p.cleanday_id = @id;
 ```
 
 - Запросов: **1**
-- Задействованные коллекции: `CleanDay`, `Participation`, `User`
+- Задействованные коллекции: `Participation`, `User`
 
 ---
+
 ### Просмотр списка участников субботника, подходящих под определенное условие
+
 ##### Получение всех участников субботника с условием
 
 ```
-LET cdId = CONCAT("CleanDay/", @id)
-
-FOR par IN INBOUND cdId participation_in
-  FOR user IN INBOUND par has_participation
-    LIMIT 1
-    FILTER user.first_name == "Олег"
-    RETURN user
-```
-```json
-{
-  "id": 42
-}
+SELECT u.*
+FROM User u
+JOIN Participation p ON u.user_id = p.user_id
+WHERE p.cleanday_id = @id AND u.first_name = 'Олег';
 ```
 
 **Прим.** Условие фильтрации в реальных запросах может варьироваться
 
 - Запросов: **1**
-- Задействованные коллекции: `CleanDay`, `Participation`, `User`
+- Задействованные коллекции: `Participation`, `User`
 
 ---
+
 ### Просмотр списка участников субботника с определенным статусом участия
+
 ##### Получение всех участников субботника с определённым статусом участия
 
 ```
-LET cdId = CONCAT("CleanDay/", @id)
-
-FOR par IN INBOUND cdId participation_in
-  FILTER par.type == @state
-  FOR user IN INBOUND par has_participation
-    LIMIT 1
-    RETURN user
-```
-```json
-{
-  "id": 42,
-  "state": "will_go"
-}
+SELECT u.*
+FROM User u
+JOIN Participation p ON u.user_id = p.user_id
+WHERE p.cleanday_id = @id AND p.type = @type;
 ```
 
 - Запросов: **1**
-- Задействованные коллекции: `CleanDay`, `Participation`, `User`
+- Задействованные коллекции: `Participation`, `User`
 
 ---
+
 ### Просмотр истории активности участников субботника
 
 ##### Получение логов активности субботника
 
 ```
-LET cdId = CONCAT("CleanDay/", @id)
-
-FOR logEntry IN INBOUND cdId relates_to_cleanday
-
-  LET user = FIRST(FOR user IN OUTBOUND logEntry relates_to_user
-    LIMIT 1
-    RETURN user)
-  LET comment = FIRST(FOR comment IN OUTBOUND logEntry relates_to_comment
-    LIMIT 1
-    RETURN comment)
-    
-  RETURN {
-    entry: logEntry,
-    user: user,
-    comment: comment
-  }
-```
-```json
-{
-  "id": 42
-}
+SELECT
+    l.*, -- Все поля из Log
+    u.user_id, u.first_name, u.last_name, -- Выборочные поля пользователя
+    c.comment_id, c.text, c.time -- Выборочные поля комментария
+FROM
+    Log l
+LEFT JOIN
+    User u ON l.user_id = u.user_id -- LEFT JOIN если пользователь может быть не указан
+LEFT JOIN
+    Comment c ON l.comment_id = c.comment_id -- LEFT JOIN если комментарий может быть не указан
+WHERE
+    l.cleanday_id = @id
+ORDER BY l.timestamp DESC;
 ```
 
 - Запросов: **1**
-- Задействованные коллекции: `CleanDay`, `Log`, `User`, `Comment`
+- Задействованные коллекции: `Log`, `User`, `Comment`
 
 ---
+
 ### Участие в субботнике
 
 ##### Добавление участия пользователя с типом
 
 ```
-LET userId = CONCAT("User/", @user_id)
-LET cleanDayId = CONCAT("CleanDay/", @cleanday_id)
-
-LET par = FIRST(
-  INSERT {
-  type: @participation_type,
-  stat: 0
-  } INTO Participation
-  RETURN NEW
-)
-
-INSERT {
-  _from: userId,
-  _to: par._id
-} INTO has_participation
-
-INSERT {
-  _from: par._id,
-  _to: cleanDayId
-} INTO participation_in
-```
-```json
-{
-  "user_id": 42,
-  "cleanday_id": 43,
-  "participation_type": "will_go"
-}
+INSERT INTO Participation (user_id, cleanday_id, type, stat)
+VALUES (@user_id, @cleanday_id, @participation_type, 0);
 ```
 
 - Запросов: **3**
-- Задействованные коллекции: `CleanDay`, `Participation`, `User`
+- Задействованные коллекции: `Participation`
 
 ---
+
 ### Изменить участие в субботнике
+
 ##### Обновление участия пользователя
 
 ```
-LET userId = CONCAT("User/", @user_id)
-LET cleanDayId = CONCAT("CleanDay/", @cleanday_id)
-
-FOR par IN OUTBOUND userId has_participation
-  FOR cd IN OUTBOUND par participation_in
-    FILTER cd._id == cleanDayId
-    
-    UPDATE par WITH {
-      type: @participation_type
-    } IN Participation
-```
-```json
-{
-  "user_id": 42,
-  "cleanday_id": 43,
-  "participation_type": "will_go"
-}
+UPDATE Participation
+SET type = @participation_type
+WHERE user_id = @user_id AND cleanday_id = @cleanday_id;
 ```
 
 - Запросов: **1**
-- Задействованные коллекции: `CleanDay`, `Participation`, `User`
+- Задействованные коллекции: `Participation`
 
 ---
+
 ### Добавление комментария
 
 ##### Добавления комментария пользователя в субботнике
 
 ```
-LET userId = CONCAT("User/", @user_id)
-LET cleanDayId = CONCAT("CleanDay/", @cleanday_id)
+-- Шаг 1: Нахождение ID участия (Participation)
+SELECT participation_id
+FROM Participation
+WHERE user_id = @user_id AND cleanday_id = @cleanday_id;
 
-FOR par IN OUTBOUND userId has_participation
-  FOR cd IN OUTBOUND par participation_in
-    FILTER cd._id == cleanDayId
-    
-    LET comm = FIRST(
-      INSERT {
-        text: @text,
-        time: @time
-      } INTO Comment
-      RETURN NEW
-    )
-    
-    INSERT {
-      _from: par._id,
-      _to: comm._id
-    } INTO authored
-    
-    INSERT {
-      _from: cd._id,
-      _to: comm._id
-    } INTO has_comment
+-- Шаг 2: Вставка сам комментарий
+INSERT INTO Comment (text, time)
+VALUES (@text, @time);
+
+-- Шаг 3: Связывание участия и комментария
+INSERT INTO Participation_Comment (participation_id, comment_id)
+VALUES (@p_id, @new_comment_id);
 ```
 
-- Запросов: **1**
-- Задействованные коллекции: `CleanDay`, `Participation`, `User`, `Comment`
+- Запросов: **3**
+- Задействованные коллекции: `Participation`, `Comment`, `Participation_Comment`
 
 ---
+
 ### Просмотр всех организованных пользователем субботников
 
 См. выше:
+
 - [Получение организованных пользователем субботников](#Получение-организованных-пользователем-субботников)
 
-- Запросов: **1**
-- Задействованные коллекции: `CleanDay`, `Participation`, `User`
-
 ---
+
 ### Организация нового субботника
 
 Cм. выше:
+
 - [Получение городов по имени](#Получение-городов-по-имени)
+
 ##### Создание нового субботника
 
 ```
-LET locationId = CONCAT("Location/", @location_id)
-LET cityId = CONCAT("City/", @city_id)
-LET userId = CONCAT("User/", @user_id)
+-- Шаг 1: Вставка записи о субботнике
+INSERT INTO CleanDay (name, begin_date, end_date, organization, area, status, tags, recommended_count, description, location_id, city_id)
+VALUES (@name, @begin_date, @end_date, @organization, @area, @status, @tags, @recommended_count, @description, @location_id, @city_id);
 
-LET cleanDay = FIRST(
-  INSERT {
-    name: @name,
-    begin_date: @begin_date,
-    end_date: @end_date,
-    organization: @organization,
-    area: @area,
-    status: @status,
-    tags: @tags,
-    recommended_count: @recommended_count,
-    description: @description
-  } INTO CleanDay
-  RETURN NEW
-)
-
-INSERT {
-  _from: cleanDay._id,
-  _to: locationId
-} INTO at_location
-
-INSERT {
-  _from: cleanDay._id,
-  _to: cityId
-} INTO takes_place_in
-
-LET participation = FIRST(
-  INSERT {
-    type: "organiser",
-    stat: 0
-  } INTO Participation
-  RETURN NEW
-)
-
-INSERT {
-  _from: userId,
-  _to: participation._id
-} INTO has_participation
-
-INSERT {
-  _from: participation._id,
-  _to: cleanDay._id
-} INTO participation_in
-
-RETURN {
-  cleanDay,
-  participation
-}
-```
-```json
-{
-  "location_id": 42,
-  "city_id": 43,
-  "user_id": 44,
-  "name": "name",
-  "begin_date": "timestamp",
-  "end_date": "timestamp",
-  "organization": null,
-  "area": 200,
-  "status": "planned",
-  "tags": [
-    "tag1"
-  ],
-  "recommended_count": 20,
-  "description": "super duper"
-}
+-- Шаг 2: Регистрация организатора как участника
+INSERT INTO Participation (user_id, cleanday_id, type, stat)
+VALUES (@user_id, @new_cleanday_id, 'organiser', 0); -- @new_cleanday_id получен на шаге 1
 ```
 
 ##### Добавление фото субботника
 
 ```
-LET cdId = CONCAT("CleanDay/", @id)
+-- Шаг 1: Вставка изображения
+INSERT INTO Image (description, photo)
+VALUES (@description, @file);
 
-LET img = FIRST(
-  INSERT {
-    description: @description,
-    photo: @file
-  } INTO File
-  RETURN NEW
-)
-
-INSERT {
-  _from: cdId,
-  _to: img._id
-} INTO cleanday_image
-
-RETURN img
-```
-```json
-{
-  "id": 42,
-  "file": "file_buffer",
-  "description": "file_buffer"
-}
+-- Шаг 2: Связывание субботника с изображением
+INSERT INTO CleanDay_Image (cleanday_id, image_id)
+VALUES (@id, @new_image_id);
 ```
 
-- Запросов: **7**
-- Задействованные коллекции: `CleanDay`, `Participation`, `User`, `City`, `Location`, `Photo`
+- Запросов: **5**
+- Задействованные коллекции: `CleanDay`, `Participation`, `Image`, `CleanDay_Image`
 
 ---
 
@@ -779,28 +535,32 @@ RETURN img
 ##### Изменение параметров субботника
 
 ```
-UPDATE @id WITH @changes IN CleanDay
-```
-```json
-{
-  "id": 42,
-  "changes": {
-    "status": "canceled"
-  }
-}
+UPDATE CleanDay
+SET name = @name,
+    begin_date = @begin_date,
+    end_date = @end_date,
+    organization = @organization,
+    area = @area,
+    status = @status,
+    tags = @tags,
+    recommended_count = @recommended_count,
+    description = @description,
+    location_id = @location_id,
+    city_id = @city_id         
+WHERE cleanday_id = @id;
 ```
 
 - Запросов: **1**
 - Задействованные коллекции: `CleanDay`
 
 ---
+
 ### Изменение субботника
 
 См. выше:
+
 - [Изменение параметров субботника](#Изменение-параметров-субботника)
 - [Добавление фото субботника](#Добавление-фото-субботника)
 
 - Запросов: **2**
 - Задействованные коллекции: `CleanDay`
-
----
