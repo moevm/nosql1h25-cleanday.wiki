@@ -493,6 +493,16 @@ FOR par IN INBOUND cdId participation_in
 }
 ```
 
+##### Получение участников, не пришедших на субботник
+
+```
+FOR u IN User
+  FOR p IN OUTBOUND u has_participation
+    FILTER p.type == "Точно пойду"
+      AND p.real_presence == false
+    RETURN DISTINCT u
+```
+
 **Прим.** Условие фильтрации в реальных запросах может варьироваться
 
 - Запросов: **1**
