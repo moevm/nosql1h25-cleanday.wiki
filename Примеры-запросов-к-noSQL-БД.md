@@ -814,3 +814,49 @@ UPDATE @id WITH @changes IN CleanDay
 - Задействованные коллекции: `CleanDay`
 
 ---
+
+##### Получение организаторов с самой плохой явкой
+
+```
+FOR u IN User
+  LET organizedCDs = (
+    FOR p IN OUTBOUND u has_participation
+      FILTER p.type == "Организатор"
+      FOR cd IN OUTBOUND p participation_in
+        RETURN DISTINCT cd
+  )
+  FILTER LENGTH(organizedCDs) > 0
+
+  LET stats = (
+    FOR cd IN organizedCDs
+      LET totalWillGo = LENGTH(
+        FOR pr IN INBOUND cd._id participation_in
+          FILTER pr.type == "Точно пойду"
+          RETURN 1
+      )
+      LET missed = LENGTH(
+        FOR pr IN INBOUND cd._id participation_in
+          FILTER pr.type == "Точно пойду"
+            AND pr.real_presence == false
+          RETURN 1
+      )
+      FILTER totalWillGo > 0
+      RETURN {
+        cleandayId: cd._id,
+        totalWillGo,
+        missed,
+        ratio: missed / totalWillGo
+      }
+  )
+
+  LET avgNoShowRatio = AVERAGE(stats[*].ratio)
+
+  SORT avgNoShowRatio DESC
+
+  RETURN {
+    organizer: u,
+    organizedCount: LENGTH(organizedCDs),
+    stats,
+    avgNoShowRatio
+  }
+```
