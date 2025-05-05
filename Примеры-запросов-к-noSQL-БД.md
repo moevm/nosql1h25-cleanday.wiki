@@ -860,3 +860,5 @@ FOR u IN User
     avgNoShowRatio
   }
 ```
+- Запросов: **1**
+- Задействованные коллекции: `User`, `Participation`, `CleanDay`
