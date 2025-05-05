@@ -2,7 +2,7 @@
 
 ##### Получение пользователя по логину
 
-```
+```sql
 SELECT *
 FROM User
 WHERE login = @login;
@@ -10,14 +10,14 @@ WHERE login = @login;
 
 ##### Создание пользователя
 
-```
+```sql
 INSERT INTO User (first_name, last_name, email, sex, login, password, about_me, city_id)
 VALUES ('Иван', 'Иванов', 'jane@example.com', 'male', 'ivan', 'hash', 'Обо мне', @city_id);
 ```
 
 ##### Получение городов по имени
 
-```
+```sql
 SELECT *
 FROM City
 WHERE LOWER(name) LIKE LOWER(CONCAT('%', @name, '%'));
@@ -25,7 +25,7 @@ WHERE LOWER(name) LIKE LOWER(CONCAT('%', @name, '%'));
 
 ##### Добавление города к пользователю
 
-```
+```sql
 UPDATE User
 SET city_id = @city_id
 WHERE user_id = @user_id;
@@ -33,7 +33,7 @@ WHERE user_id = @user_id;
 
 ##### Добавление аватара пользователя
 
-```
+```sql
 -- Шаг 1: Вставка изображения
 INSERT INTO Image (description, photo)
 VALUES ('avatar', @file);
@@ -64,7 +64,7 @@ VALUES (@user_id, @new_image_id);
 
 ##### Получение пользователя по id
 
-```
+```sql
 SELECT *
 FROM User
 WHERE user_id = @id;
@@ -72,7 +72,7 @@ WHERE user_id = @id;
 
 ##### Получение города пользователя по его id
 
-```
+```sql
 SELECT c.*
 FROM City c
 JOIN User u ON c.city_id = u.city_id
@@ -93,7 +93,7 @@ WHERE u.user_id = @id;
 
 ##### Изменение данных пользователя по его id
 
-```
+```sql
 UPDATE User
 SET first_name = @first_name
     last_name = @last_name
@@ -110,7 +110,7 @@ WHERE user_id = @id;
 
 ##### Удаление связи города с пользователем по id
 
-```
+```sql
 UPDATE User
 SET city_id = NULL
 WHERE user_id = @user_id;
@@ -118,7 +118,7 @@ WHERE user_id = @user_id;
 
 ##### Обновление аватара пользователя
 
-```
+```sql
 UPDATE Image
 SET photo = @file
 WHERE image_id = (SELECT image_id FROM User_Image WHERE user_id = @user_id LIMIT 1);
@@ -137,7 +137,7 @@ WHERE image_id = (SELECT image_id FROM User_Image WHERE user_id = @user_id LIMIT
 
 ##### Получение пользователей с пагинацией
 
-```
+```sql
 SELECT *
 FROM User
 ORDER BY user_id
@@ -154,7 +154,7 @@ LIMIT @count OFFSET @offset;
 
 ##### Получение пользователей с фильтрацией по атрибутам
 
-```
+```sql
 SELECT *
 FROM User
 WHERE LOWER(first_name) LIKE LOWER(CONCAT('%', @first_name_filter, '%'))
@@ -186,7 +186,7 @@ LIMIT @limit OFFSET @offset;
 
 ##### Получение пользователей с сортировкой
 
-```
+```sql
 SELECT *
 FROM User
 ORDER BY first_name ASC
@@ -216,7 +216,7 @@ LIMIT @count OFFSET @offset;
 
 ##### Получение субботников пользователя
 
-```
+```sql
 SELECT cd.*
 FROM CleanDay cd
 JOIN Participation p ON cd.cleanday_id = p.cleanday_id
@@ -232,7 +232,7 @@ WHERE p.user_id = @id;
 
 ##### Получение организованных пользователем субботников
 
-```
+```sql
 SELECT cd.*
 FROM CleanDay cd
 JOIN Participation p ON cd.cleanday_id = p.cleanday_id
@@ -248,7 +248,7 @@ WHERE p.user_id = @id AND p.type = 'organiser';
 
 ##### Получение субботников с пагинацией
 
-```
+```sql
 SELECT *
 FROM CleanDay
 ORDER BY cleanday_id
@@ -257,7 +257,7 @@ LIMIT @count OFFSET @offset;
 
 ##### Получение города, в котором проходит субботник, по его id
 
-```
+```sql
 SELECT c.*
 FROM City c
 JOIN CleanDay cd ON c.city_id = cd.city_id
@@ -274,7 +274,7 @@ WHERE cd.cleanday_id = @id;
 
 ##### Получение субботников с фильтрацией по атрибутам
 
-```
+```sql
 SELECT *
 FROM CleanDay
 WHERE LOWER(name) LIKE LOWER(CONCAT('%', @name_filter, '%'))
@@ -330,7 +330,7 @@ LIMIT @limit OFFSET @offset;
 
 ##### Получение субботника по id
 
-```
+```sql
 SELECT *
 FROM CleanDay
 WHERE cleanday_id = @id;
@@ -338,7 +338,7 @@ WHERE cleanday_id = @id;
 
 ##### Получение локации субботника по его id
 
-```
+```sql
 SELECT l.*
 FROM Location l
 JOIN CleanDay cd ON l.location_id = cd.location_id
@@ -347,7 +347,7 @@ WHERE cd.cleanday_id = @id;
 
 ##### Получение фото субботника по его id
 
-```
+```sql
 SELECT i.*
 FROM Image i
 JOIN CleanDay_Image cdi ON i.image_id = cdi.image_id
@@ -363,7 +363,7 @@ WHERE cdi.cleanday_id = @id;
 
 ##### Получение всех участников субботника
 
-```
+```sql
 SELECT u.*
 FROM User u
 JOIN Participation p ON u.user_id = p.user_id
@@ -379,7 +379,7 @@ WHERE p.cleanday_id = @id;
 
 ##### Получение всех участников субботника с условием
 
-```
+```sql
 SELECT u.*
 FROM User u
 JOIN Participation p ON u.user_id = p.user_id
@@ -397,7 +397,7 @@ WHERE p.cleanday_id = @id AND u.first_name = 'Олег';
 
 ##### Получение всех участников субботника с определённым статусом участия
 
-```
+```sql
 SELECT u.*
 FROM User u
 JOIN Participation p ON u.user_id = p.user_id
@@ -409,11 +409,26 @@ WHERE p.cleanday_id = @id AND p.type = @type;
 
 ---
 
+##### Получение участников, не пришедших на субботник
+
+```sql
+SELECT DISTINCT u.*
+FROM User u
+JOIN Participation p ON u.user_id = p.user_id
+WHERE p.type = 'Точно пойду'
+  AND p.real_presence = false;
+```
+
+- Запросов: **1**
+- Задействованные коллекции: `User`, `Participation`
+
+---
+
 ### Просмотр истории активности участников субботника
 
 ##### Получение логов активности субботника
 
-```
+```sql
 SELECT
     l.*, -- Все поля из Log
     u.user_id, u.first_name, u.last_name, -- Выборочные поля пользователя
@@ -438,7 +453,7 @@ ORDER BY l.timestamp DESC;
 
 ##### Добавление участия пользователя с типом
 
-```
+```sql
 INSERT INTO Participation (user_id, cleanday_id, type, stat)
 VALUES (@user_id, @cleanday_id, @participation_type, 0);
 ```
@@ -452,7 +467,7 @@ VALUES (@user_id, @cleanday_id, @participation_type, 0);
 
 ##### Обновление участия пользователя
 
-```
+```sql
 UPDATE Participation
 SET type = @participation_type
 WHERE user_id = @user_id AND cleanday_id = @cleanday_id;
@@ -467,7 +482,7 @@ WHERE user_id = @user_id AND cleanday_id = @cleanday_id;
 
 ##### Добавления комментария пользователя в субботнике
 
-```
+```sql
 -- Шаг 1: Нахождение ID участия (Participation)
 SELECT participation_id
 FROM Participation
@@ -503,7 +518,7 @@ Cм. выше:
 
 ##### Создание нового субботника
 
-```
+```sql
 -- Шаг 1: Вставка записи о субботнике
 INSERT INTO CleanDay (name, begin_date, end_date, organization, area, status, tags, recommended_count, description, location_id, city_id)
 VALUES (@name, @begin_date, @end_date, @organization, @area, @status, @tags, @recommended_count, @description, @location_id, @city_id);
@@ -515,7 +530,7 @@ VALUES (@user_id, @new_cleanday_id, 'organiser', 0); -- @new_cleanday_id пол�
 
 ##### Добавление фото субботника
 
-```
+```sql
 -- Шаг 1: Вставка изображения
 INSERT INTO Image (description, photo)
 VALUES (@description, @file);
@@ -534,7 +549,7 @@ VALUES (@id, @new_image_id);
 
 ##### Изменение параметров субботника
 
-```
+```sql
 UPDATE CleanDay
 SET name = @name,
     begin_date = @begin_date,
@@ -564,3 +579,69 @@ WHERE cleanday_id = @id;
 
 - Запросов: **2**
 - Задействованные коллекции: `CleanDay`
+
+---
+
+### Получение организаторов с самой плохой явкой
+
+```sql
+WITH OrganizedCleanDays AS (
+    -- Находим все пары пользователь-субботник, где пользователь является организатором
+    SELECT DISTINCT
+        p.user_id,
+        p.cleanday_id
+    FROM Participation p
+    WHERE p.type = 'Организатор'
+),
+CleanDayAttendanceStats AS (
+    -- Для каждого субботника считаем тех, кто "Точно пойду" и тех из них, кто не пришел
+    SELECT
+        p.cleanday_id,
+        -- Считаем общее количество "Точно пойду"
+        COUNT(CASE WHEN p.type = 'Точно пойду' THEN 1 END) AS totalWillGo,
+        -- Считаем количество "Точно пойду", но не пришедших (real_presence = false)
+        COUNT(CASE WHEN p.type = 'Точно пойду' AND p.real_presence = false THEN 1 END) AS missed
+    FROM Participation p
+    WHERE EXISTS (SELECT 1 FROM OrganizedCleanDays ocd WHERE ocd.cleanday_id = p.cleanday_id)
+      AND p.type = 'Точно пойду'
+    GROUP BY p.cleanday_id
+),
+OrganizerEventRatio AS (
+    -- Рассчитываем коэффициент неявки для каждого субботника, организованного пользователем
+    SELECT
+        ocd.user_id,
+        ocd.cleanday_id,
+        cas.totalWillGo,
+        cas.missed,
+        -- Рассчитываем коэффициент, обрабатывая деление на ноль
+        CASE
+            WHEN cas.totalWillGo > 0 THEN CAST(cas.missed AS REAL) / cas.totalWillGo
+            ELSE NULL
+        END AS no_show_ratio
+    FROM OrganizedCleanDays ocd
+    JOIN CleanDayAttendanceStats cas ON ocd.cleanday_id = cas.cleanday_id
+    WHERE cas.totalWillGo > 0
+),
+OrganizerSummary AS (
+    -- 4. Считаем средний коэффициент неявки и общее число организованных субботников для каждого организатора
+    SELECT
+        oer.user_id,
+        -- Средний коэффициент неявки по всем субботникам пользователя
+        AVG(oer.no_show_ratio) AS avgNoShowRatio,
+        -- Общее количество организованных субботников
+        (SELECT COUNT(*) FROM OrganizedCleanDays ocd WHERE ocd.user_id = oer.user_id) AS organizedCount
+    FROM OrganizerEventRatio oer
+    GROUP BY oer.user_id
+)
+-- Соединяем данные пользователя с вычисленной статистикой
+SELECT
+    u.*,
+    os.organizedCount,
+    os.avgNoShowRatio
+FROM User u
+JOIN OrganizerSummary os ON u.user_id = os.user_id
+ORDER BY
+    os.avgNoShowRatio DESC; -- Сортируем по убыванию среднего коэффициента неявки
+```
+- Запросов: **3 на создание промежуточных коллекций и 1 для вывода результата**
+- Задействованные коллекции: `User`, `Participation`
